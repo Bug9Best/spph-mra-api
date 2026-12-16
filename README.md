@@ -1,58 +1,132 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SPPH MRA API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API ของระบบตรวจประเมินคุณภาพการบันทึกเวชระเบียน (Medical Record Audit: MRA) และ HAIT Audit (คุณภาพข้อมูลเวชระเบียนและการให้รหัส ICD) เขียนด้วย Laravel 13
 
-## About Laravel
+โปรเจกต์นี้เขียนใหม่จากระบบ MRA เดิม (mra-v3.2.0, PHP) โดยใช้ฐานข้อมูล MySQL โครงสร้างเดิมได้ทันที ไม่ต้องย้ายข้อมูล ส่วนหน้าเว็บอยู่ในอีกโปรเจกต์ชื่อ `spph-mra` (Angular) ซึ่งเรียก API นี้
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## ขอบคุณผู้พัฒนาระบบเดิม
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+ระบบนี้สร้างขึ้นจากระบบ MRA เดิมที่พัฒนาโดย **คุณนัฐพล ประชุมแสน โรงพยาบาลธัญญารักษ์ขอนแก่น**
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+เกณฑ์การตรวจ หัวข้อ การคิดคะแนน รายงาน โครงสร้างฐานข้อมูล และรูปแบบไฟล์สำรองข้อมูล มาจากงานของระบบเดิมทั้งหมด โปรเจกต์นี้เขียนโค้ดใหม่ แต่ยังทำงานให้ได้ผลเหมือนระบบเดิม ขอบคุณที่วางรากฐานไว้ให้ครับ
 
-## Learning Laravel
+## สิ่งที่ต้องมี
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- PHP 8.3 ขึ้นไป พร้อม extension `pdo_mysql`, `mbstring`, `intl`, `zip`, `fileinfo` และ `openssl`
+- Composer 2
+- MySQL 8 ขึ้นไป หรือ MariaDB 10.6 ขึ้นไป
+- ถ้าจะกู้คืนไฟล์สำรองผ่านหน้าเว็บ ให้ตั้ง `upload_max_filesize` และ `post_max_size` ใน `php.ini` ให้ใหญ่กว่าไฟล์สำรอง (เช่น 20M) เพราะไฟล์สำรองจริงมักใหญ่ 5–10 MB
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## ติดตั้ง
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### 1. ดาวน์โหลดโค้ดและติดตั้งแพ็กเกจ
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone <url ของ repo นี้> spph-mra-api
+cd spph-mra-api
+composer install
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### 2. ตั้งค่าฐานข้อมูลใน `.env`
 
-## Contributing
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=mra
+DB_USERNAME=mra_app
+DB_PASSWORD=รหัสผ่านของผู้ใช้ฐานข้อมูล
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+ควรสร้างผู้ใช้ฐานข้อมูลแยกสำหรับระบบนี้ และให้สิทธิ์เฉพาะฐานข้อมูล `mra`
 
-## Code of Conduct
+### 3. เตรียมตาราง
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+**ใช้ฐานข้อมูลของระบบเดิมอยู่แล้ว:** ชี้ `.env` ไปที่ฐานข้อมูลเดิมได้เลย ตารางและข้อมูลเดิมใช้ได้ทันที ถ้าจะรัน migration เพื่อเพิ่มตารางที่ระบบเดิมบางรุ่นยังไม่มี ให้สำรองฐานข้อมูลก่อนเสมอ แล้วรัน
 
-## Security Vulnerabilities
+```bash
+php artisan migrate
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+migration ทุกไฟล์จะสร้างเฉพาะตารางที่ยังไม่มี ไม่แก้ไขหรือลบตารางที่มีอยู่ และการ rollback จะไม่ลบตารางข้อมูล
 
-## License
+**เริ่มใหม่ด้วยฐานข้อมูลว่าง:** สร้างฐานข้อมูลด้วย `utf8mb4` แล้วรัน migration
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```sql
+CREATE DATABASE mra CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+```bash
+php artisan migrate
+```
+
+### 4. สร้างผู้ดูแลระบบคนแรก (เฉพาะฐานข้อมูลใหม่)
+
+ฐานข้อมูลใหม่ยังไม่มีผู้ใช้ ให้สร้างบัญชีผู้ดูแลระบบด้วยคำสั่งด้านล่าง เปลี่ยนชื่อผู้ใช้ ชื่อ-สกุล และรหัสผ่านเป็นของจริงก่อนรัน
+
+```bash
+php artisan tinker --execute 'DB::table("users")->insert(["username" => "admin", "fullname" => "ผู้ดูแลระบบ", "role" => "admin", "password" => Hash::make("เปลี่ยนรหัสผ่านนี้")]);'
+```
+
+หลังเข้าสู่ระบบครั้งแรก ให้เปลี่ยนรหัสผ่าน แล้วไปตั้งค่าโรงพยาบาล หอผู้ป่วย แผนก และรายชื่อผู้ตรวจที่เมนูจัดการระบบ
+
+### 5. ตั้งค่าให้ใช้กับหน้าเว็บ
+
+หน้าเว็บ `spph-mra` เข้าสู่ระบบด้วย cookie ของ Laravel Sanctum ต้องบอก API ว่าหน้าเว็บอยู่ที่ไหน
+
+```dotenv
+APP_URL=http://localhost:8090
+SANCTUM_STATEFUL_DOMAINS=localhost:4210,127.0.0.1:4210
+SESSION_DOMAIN=null
+```
+
+ตอนพัฒนา `spph-mra` ใช้ proxy ส่ง `/api` และ `/sanctum` มาที่ API นี้ (`proxy.conf.json`) ถ้าขึ้นใช้งานจริง ให้วางหน้าเว็บและ API ไว้ใต้โดเมนเดียวกัน แล้วตั้ง `SANCTUM_STATEFUL_DOMAINS` เป็นโดเมนนั้น
+
+### 6. ค่าตั้งเฉพาะของระบบ (ไม่บังคับ)
+
+| ค่า | ใช้ทำอะไร | ค่าเริ่มต้น |
+|---|---|---|
+| `MRA_ASSET_ROOT` | โฟลเดอร์ที่มี `assets/images/` สำหรับรูปโลโก้โรงพยาบาลที่อัปโหลด ถ้ายังใช้ระบบเดิมคู่กัน ให้ชี้ไปที่โฟลเดอร์ระบบเดิม โลโก้จะได้ตรงกัน | `storage/app/public` |
+| `MRA_BACKUP_DIR` | ที่เก็บไฟล์สำรองอัตโนมัติก่อนกู้คืน (เก็บไว้ 5 ไฟล์ล่าสุด) ต้องอยู่นอกโฟลเดอร์เว็บ | `storage/app/private/backups` |
+| `MRA_VERSION` | เลขรุ่นที่เขียนไว้ในหัวไฟล์สำรองข้อมูล | `4.0.0` |
+
+### 7. เปิดใช้งาน
+
+ตอนพัฒนา
+
+```bash
+php artisan serve --port=8090
+```
+
+ตอนใช้งานจริง ให้ตั้ง web server (Nginx หรือ Apache) ชี้ไปที่โฟลเดอร์ `public/` แล้วตั้งค่าใน `.env`
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+```
+
+จากนั้นรัน
+
+```bash
+composer install --no-dev --optimize-autoloader
+php artisan config:cache
+php artisan route:cache
+```
+
+ห้ามวางไฟล์ `.env` หรือโฟลเดอร์ `storage/` ไว้ในที่ที่เปิดผ่านเว็บได้
+
+## ทดสอบ
+
+เทสต์ใช้ SQLite ในหน่วยความจำ ไม่แตะฐานข้อมูลจริง
+
+```bash
+php artisan test --compact
+```
+
+## ข้อควรระวัง
+
+- **ข้อมูลผู้ป่วย:** ฐานข้อมูลและไฟล์สำรองข้อมูลมีข้อมูลผู้ป่วยและรหัสผ่าน (แบบเข้ารหัส) เก็บไว้ในที่ปลอดภัย และอย่าส่งต่อ
+- **การกู้คืน:** จะแทนที่ข้อมูลปัจจุบันทั้งหมด ระบบสำรองข้อมูลเดิมไว้ให้อัตโนมัติก่อนทุกครั้ง แต่ควรลองกับสำเนาฐานข้อมูลก่อนใช้กับฐานข้อมูลจริง
+- **ไฟล์สำรองจากระบบเดิม:** ไฟล์สำรองของระบบเดิม (mra-v3.2.0) ใช้กู้คืนในระบบนี้ได้ และไฟล์ที่ระบบนี้สร้างก็อยู่ในรูปแบบเดียวกัน
